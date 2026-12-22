@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: notification-service
+
+  jackson:
+    deserialization:
+      # Angka desimal di JSON (mis. 150000.00) dibaca sebagai BigDecimal, bukan double,
+      # supaya decimalValue() memberi nilai yang persis sama dengan yang dikirim producer.
+      use-big-decimal-for-floats: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # Semua instance dengan group-id yang sama berbagi partisi (masing-masing pesan diproses
+      # satu kali per group). Group lain akan menerima semua pesan lagi dari awal (Fase 6).
+      group-id: ${KAFKA_GROUP_ID:notification-service}
+      # Hanya berlaku kalau group ini BELUM punya offset tersimpan (pertama kali jalan).
+      # earliest = baca dari pesan paling awal; latest (default) = hanya pesan baru.
+      # Kalau group sudah punya offset, consumer selalu lanjut dari offset terakhir yang di-commit.
+      auto-offset-reset: earliest
+      # Kebalikan dari producer: bytes dari Kafka diubah kembali menjadi String.
+      # Kafka tidak tahu isinya JSON; format pesan murni kesepakatan producer dan consumer.
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+app:
+  kafka:
+    topic:
+      transaction-created: transaction.created

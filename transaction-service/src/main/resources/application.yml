@@ -1,0 +1,48 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: transaction-service
+
+  jackson:
+    deserialization:
+      # Angka desimal di request (mis. 150000.00) dibaca sebagai BigDecimal, bukan double,
+      # supaya nominal uang tidak kehilangan presisi.
+      use-big-decimal-for-floats: true
+
+  kafka:
+    # Alamat broker. Dari host: localhost:9092, dari container: kafka:29092 (Fase 7).
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      # Kafka hanya menyimpan bytes. Serializer mengubah key/value (String) menjadi bytes.
+      # Value berisi String JSON, jadi StringSerializer sudah cukup.
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # acks=all: broker baru membalas "sukses" setelah pesan ditulis ke semua replica yang in-sync.
+      # acks=1 hanya menunggu leader (pesan bisa hilang kalau leader mati sebelum replikasi),
+      # acks=0 tidak menunggu sama sekali (paling cepat, paling mudah hilang).
+      acks: all
+      # Producer otomatis mengulang kirim kalau gagal sementara (mis. broker sedang restart).
+      # Batas totalnya diatur oleh delivery.timeout.ms di bawah, bukan oleh jumlah retry.
+      retries: 2147483647
+      properties:
+        # Tanpa idempotence, retry bisa membuat pesan dobel: broker sudah menulis pesan,
+        # tetapi balasannya hilang, lalu producer mengirim ulang. Dengan idempotence,
+        # setiap pesan punya (producerId, sequence number) sehingga broker membuang duplikatnya.
+        enable.idempotence: true
+        # Batas waktu send() menunggu metadata broker (mis. Kafka mati sejak awal).
+        # Default 60 detik terlalu lama untuk request HTTP.
+        max.block.ms: 5000
+        # Batas waktu satu request ke broker.
+        request.timeout.ms: 10000
+        # Batas total sejak send() sampai pesan dinyatakan gagal, termasuk semua retry.
+        # Harus >= linger.ms + request.timeout.ms.
+        delivery.timeout.ms: 15000
+
+app:
+  kafka:
+    topic:
+      transaction-created: transaction.created
+      partitions: 3
+      replication-factor: 1
